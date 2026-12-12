@@ -84,9 +84,26 @@ p[lang=ja] { font-family: 'Saira', 'M PLUS 1p', sans-serif; font-weight: 500; }
 }
 .gate:focus-visible { outline: 0; }
 .gate:focus-visible .gate-name { text-decoration: underline; text-decoration-color: #fff; text-decoration-thickness: 4px; text-underline-offset: .15em; }
+/* Thẻ Discord ở khoảng đen dưới thanh kiếm, chỉ hiện khi đã có trạng thái thật */
+.gcard { position: absolute; left: 4.5vw; bottom: 4.5vw; display: flex; align-items: center; gap: 1.25rem; text-align: left; color: #fff; opacity: 0; transition: opacity .6s; }
+.gcard.on { opacity: 1; }
+.gcard i { font-style: normal; }
+.g-ava { position: relative; flex: none; width: 7rem; height: 7rem; padding: 2px; border-radius: 50%; background: #55555d; }
+.g-ava img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.g-dot { position: absolute; right: .2rem; bottom: .2rem; width: 1.75rem; height: 1.75rem; border: .35rem solid #000; border-radius: 50%; background: #80848e; }
+.g-dot.online { background: #23a55a; } .g-dot.idle { background: #f0b232; } .g-dot.dnd { background: #f23f43; }
+.g-text { display: grid; justify-items: start; }
+.g-note { position: relative; display: inline-flex; align-items: center; gap: .4rem; margin: 0 0 .7rem -.6rem; padding: .3rem .85rem; border-radius: 1.2rem; background: #fff; color: #000; font-weight: 600; line-height: 1.4; }
+.g-note > span { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-note img { width: 1.3rem; height: 1.3rem; object-fit: contain; }
+.g-note i { position: absolute; border-radius: 50%; background: #fff; }
+.g-note i:nth-child(1) { left: .1rem; bottom: -.25rem; width: .75rem; height: .75rem; }
+.g-note i:nth-child(2) { left: -.5rem; bottom: -.55rem; width: .4rem; height: .4rem; }
+.g-name { font: 700 1.5rem/1.3 var(--tech); white-space: nowrap; }
+.g-status { color: #a9a9b2; white-space: nowrap; }
 .gate.opening { pointer-events: none; }
 .gate.opening { background: none; }
-.gate.opening .scene { visibility: hidden; }
+.gate.opening .scene, .gate.opening .gcard { visibility: hidden; }
 
 /* Nền manga, mực đen trắng. Tối dần về phía có chữ */
 .bg { position: fixed; inset: 0 0 0 19.9rem; isolation: isolate; background: var(--night); }
@@ -261,6 +278,9 @@ blockquote { margin-top: 1rem; padding-left: 1rem; border-left: 3px solid var(--
   .art { flex: none; height: 13rem; }
   .art img, .art canvas { object-position: 16% 70%; }
   .more { min-height: 2.75rem; }
+  .gcard { left: 1.5rem; bottom: 4rem; gap: 1rem; }
+  .g-ava { width: 5.5rem; height: 5.5rem; }
+  .g-name { font-size: 1.25rem; }
   .ctrl button { width: 2.75rem; height: 2.75rem; }
   .rank .big { font-size: 1.75rem; }
   .scene { --w: 135vw; left: 0; bottom: 50%; transform: translateY(50%); }
@@ -289,6 +309,14 @@ blockquote { margin-top: 1rem; padding-left: 1rem; border-left: 3px solid var(--
   <span class="scene" aria-hidden="true">
     <video id="sword" src="gate.mp4" poster="gate.jpg" autoplay muted loop playsinline></video>
     <span class="blade"><span class="gate-name">DaFuzz</span></span>
+  </span>
+  <span class="gcard" id="gcard" aria-hidden="true">
+    <span class="g-ava"><img id="g-ava" alt=""><i class="g-dot" id="g-dot"></i></span>
+    <span class="g-text">
+      <span class="g-note" id="g-note"><i></i><i></i><img id="g-emoji" alt=""><span id="g-custom"></span></span>
+      <span class="g-name" id="g-name"></span>
+      <span class="g-status" id="g-status"></span>
+    </span>
   </span>
   <canvas aria-hidden="true"></canvas>
 </button>
@@ -640,6 +668,29 @@ blockquote { margin-top: 1rem; padding-left: 1rem; border-left: 3px solid var(--
     var edge = tx.createLinearGradient(0, 0, bw, 0);
     [[0, 0], [.1, 1], [.9, 1], [1, 0]].forEach(function (q) { edge.addColorStop(q[0], 'rgba(0,0,0,' + q[1] + ')'); });
     tx.globalCompositeOperation = 'destination-in'; tx.fillStyle = edge; tx.fillRect(0, 0, bw, bh + 4);
+    /* Chép thẻ Discord từ trang sang canvas: nền bo góc, ảnh, chữ, đúng vị trí đang thấy */
+    var card = document.createElement('canvas'), kx = card.getContext('2d');
+    card.width = w * dpr; card.height = h * dpr; kx.scale(dpr, dpr);
+    if ($('gcard').classList.contains('on')) [].forEach.call($('gcard').querySelectorAll('*'), function (el) {
+      var q = el.getBoundingClientRect(), c = getComputedStyle(el), bd = parseFloat(c.borderTopWidth) || 0;
+      if (!q.width) return;
+      function round(inset) {
+        var k = Math.min(parseFloat(c.borderTopLeftRadius) * (c.borderTopLeftRadius.indexOf('%') > 0 ? q.width / 100 : 1) || 0, q.width / 2, q.height / 2);
+        kx.beginPath();
+        kx.roundRect(q.left + inset, q.top + inset, q.width - 2 * inset, q.height - 2 * inset, Math.max(0, k - inset));
+      }
+      if (bd) { round(0); kx.fillStyle = c.borderTopColor; kx.fill(); }
+      if (c.backgroundColor !== 'rgba(0, 0, 0, 0)') { round(bd); kx.fillStyle = c.backgroundColor; kx.fill(); }
+      if (el.tagName === 'IMG') {
+        if (!el.complete || !el.naturalWidth) return;
+        kx.save(); round(0); kx.clip(); kx.drawImage(el, q.left, q.top, q.width, q.height); kx.restore();
+      } else if (!el.children.length && el.textContent) {
+        kx.save(); round(0); kx.clip();
+        kx.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily; kx.fillStyle = c.color; kx.textBaseline = 'middle';
+        kx.fillText(el.textContent, q.left, q.top + q.height / 2 + 1);
+        kx.restore();
+      }
+    });
     function scene() {
       sx.fillStyle = '#000'; sx.fillRect(0, 0, w, h);
       if (v.readyState > 1) sx.drawImage(v, r.left, r.top, r.width, r.height);
@@ -647,6 +698,7 @@ blockquote { margin-top: 1rem; padding-left: 1rem; border-left: 3px solid var(--
       sx.translate(bx + bw, by + bh); sx.rotate(TILT);
       sx.drawImage(tag, -bw, -bh, bw, bh + 4);
       sx.restore();
+      sx.drawImage(card, 0, 0, w, h);
     }
     scene();
     cx.drawImage(shot, 0, 0, w, h);
@@ -875,11 +927,11 @@ blockquote { margin-top: 1rem; padding-left: 1rem; border-left: 3px solid var(--
     fetch('https://api.lanyard.rest/v1/users/' + DISCORD_ID).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.success) throw new Error(j.error && j.error.message);
       var d = j.data, u = d.discord_user, deco = u.avatar_decoration_data;
-      var word = { online: 'Đang online', idle: 'Đang treo máy', dnd: 'Đừng làm phiền', offline: 'Đang offline' }[d.discord_status];
+      var word = { online: 'Online', idle: 'Idle', dnd: 'Do Not Disturb', offline: 'Offline' }[d.discord_status];
       var custom = d.activities.filter(function (a) { return a.type === 4; })[0];
       var act = d.activities.filter(function (a) { return a.type !== 4; })[0], art = '', doing = '';
-      if (d.spotify) { doing = 'Nghe ' + d.spotify.song; art = d.spotify.album_art_url; }
-      else if (act) { doing = ['Chơi ', 'Stream ', 'Nghe ', 'Xem ', '', 'Thi đấu '][act.type] + act.name; art = cdn(act); }
+      if (d.spotify) { doing = 'Listening to ' + d.spotify.song; art = d.spotify.album_art_url; }
+      else if (act) { doing = ['Playing ', 'Streaming ', 'Listening to ', 'Watching ', '', 'Competing in '][act.type] + act.name; art = cdn(act); }
       $('dc-name').textContent = u.display_name || u.username;
       $('dc-status').textContent = word;
       label($('dc-act'), doing);
@@ -893,6 +945,16 @@ blockquote { margin-top: 1rem; padding-left: 1rem; border-left: 3px solid var(--
       if (u.avatar) show($('dc-ava'), 'https://cdn.discordapp.com/avatars/' + u.id + '/' + u.avatar + '.webp?size=256');
       show($('dc-deco'), deco && 'https://cdn.discordapp.com/avatar-decoration-presets/' + deco.asset + '.png?size=256');
       show($('dc-art'), art);
+      if ($('gcard')) {   // cùng trạng thái ở màn cầm kiếm
+        $('g-ava').src = $('dc-ava').src;
+        $('g-dot').className = 'g-dot ' + d.discord_status;
+        $('g-name').textContent = $('dc-name').textContent;
+        $('g-status').textContent = doing || word;
+        $('g-custom').textContent = note;
+        show($('g-emoji'), $('dc-emoji').hidden ? '' : $('dc-emoji').src);
+        $('g-note').hidden = $('dc-note').hidden;
+        $('g-ava').decode().catch(function () {}).then(function () { if ($('gcard')) $('gcard').classList.add('on'); });
+      }
     }).catch(function (e) { console.warn('Không lấy được trạng thái Discord:', e.message); });
   }
   if (/^\d+$/.test(DISCORD_ID)) { discord(); setInterval(discord, 30000); }
